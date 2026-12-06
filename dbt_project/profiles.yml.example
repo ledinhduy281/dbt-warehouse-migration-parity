@@ -1,0 +1,24 @@
+warehouse_migration_parity:
+  target: dev
+  outputs:
+    dev:
+      type: postgres
+      host: localhost
+      port: 5433
+      user: ae_user
+      password: ae_password
+      dbname: analytics_warehouse
+      schema: public
+      threads: 4
+
+    # Optional: Uncomment to test against Azure Database for PostgreSQL Flexible Server (Free Tier B1ms)
+    # azure_pg:
+    #   type: postgres
+    #   host: "<your-server>.postgres.database.azure.com"
+    #   port: 5432
+    #   user: "<your-admin-user>"
+    #   password: "{{ env_var('AZURE_PG_PASSWORD') }}"
+    #   dbname: analytics_warehouse
+    #   schema: public
+    #   sslmode: require
+    #   threads: 4

@@ -1,0 +1,29 @@
+version: 2
+
+models:
+  - name: int_subscriptions_deduplicated
+    description: >
+      Deduplicated ERP subscriptions at 1 row per subscription_id (latest updated_at wins).
+      Fixes the legacy T-SQL double-counting bug on renewal amendments (e.g. SUB-1003).
+    columns:
+      - name: subscription_id
+        description: Unique subscription identifier after deterministic window-function deduplication.
+        data_tests:
+          - not_null
+          - unique
+      - name: account_code
+        description: Foreign key to stg_crm__accounts.account_code.
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('stg_crm__accounts')
+              field: account_code
+
+  - name: int_account_billing_summary
+    description: Account-grain rollup of paid invoices and open support tickets to guarantee zero fan-out in downstream marts.
+    columns:
+      - name: account_code
+        description: Unique normalized customer account code (grain = 1 row per account).
+        data_tests:
+          - not_null
+          - unique

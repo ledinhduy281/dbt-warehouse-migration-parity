@@ -1,0 +1,62 @@
+name: dbt Core CI & Layer Standards
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+jobs:
+  build-test-parity:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: ae_user
+          POSTGRES_PASSWORD: ae_password
+          POSTGRES_DB: analytics_warehouse
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Check dbt layer standards
+        run: python scripts/check_layer_standards.py
+
+      - name: Seed raw sources & legacy T-SQL snapshot
+        run: python scripts/seed_both_engines.py --postgres-only
+
+      - name: Run dbt deps & dbt build (models + tests)
+        working-directory: dbt_project
+        run: |
+          cp profiles.yml.example profiles.yml
+          dbt deps --profiles-dir .
+          dbt build --profiles-dir .
+
+      - name: Run end-to-end parity comparison
+        run: python scripts/run_parity_comparison.py
+
+      - name: Upload parity evidence report
+        uses: actions/upload-artifact@v4
+        with:
+          name: parity-evidence-report
+          path: docs/parity_evidence_latest.md

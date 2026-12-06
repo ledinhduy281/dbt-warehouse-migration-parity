@@ -1,0 +1,21 @@
+version: 2
+
+sources:
+  - name: raw_business_systems
+    schema: raw
+    description: >
+      Raw operational tables ingested from enterprise business systems (CRM, ERP, Billing, Support).
+      Layer Standard: Every raw table must have EXACTLY ONE staging model (one path in per source).
+    loaded_at_field: _loaded_at
+    freshness:
+      warn_after: { count: 24, period: hour }
+      error_after: { count: 48, period: hour }
+    tables:
+      - name: crm_accounts
+        description: Enterprise customer master records from CRM. Contains unnormalized account codes and regions.
+      - name: erp_subscriptions
+        description: "License subscription records from ERP. Known source quirk: renewal amendments can ingest duplicate subscription_id snapshots."
+      - name: billing_invoices
+        description: Invoice ledger records with mixed currency casing and nullable discount percentages.
+      - name: support_tickets
+        description: Customer support tickets from the ticketing system.

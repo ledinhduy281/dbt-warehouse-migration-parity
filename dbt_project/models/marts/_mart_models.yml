@@ -1,0 +1,102 @@
+version: 2
+
+models:
+  - name: dim_accounts
+    description: >
+      Master dimension of enterprise customer accounts (1 row per account_code).
+      All string codes are normalized in staging for cross-engine parity.
+    columns:
+      - name: account_id
+        description: Immutable CRM surrogate key for the customer account.
+        data_tests:
+          - not_null
+          - unique
+      - name: account_code
+        description: Normalized business key (UPPER + TRIM) used consistently across all enterprise reporting marts.
+        data_tests:
+          - not_null
+          - unique
+      - name: account_name
+        description: Official display name of the customer organization.
+      - name: sector
+        description: Industry vertical (e.g. Critical Infrastructure, Public Sector, Financial Services, Healthcare).
+      - name: region_code
+        description: Standardized geographic territory code (e.g. NA-WEST, EU-NORTH, APAC).
+      - name: created_at
+        description: UTC timestamp when the account record was created in CRM.
+
+  - name: fct_subscriptions
+    description: >
+      Deduplicated subscription fact table (1 row per subscription_id), enriched with customer account dimensions.
+      Resolves upstream ERP amendment duplicates deterministically.
+    columns:
+      - name: subscription_id
+        description: Unique license subscription identifier.
+        data_tests:
+          - not_null
+          - unique
+      - name: account_code
+        description: Normalized customer account code referencing dim_accounts.
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('dim_accounts')
+              field: account_code
+      - name: account_id
+        description: CRM surrogate identifier for the customer account.
+      - name: account_name
+        description: Customer organization name.
+      - name: sector
+        description: Customer industry vertical.
+      - name: product_line
+        description: Licensed product SKU family (e.g. ShieldCore Enterprise, OT Network Sentinel).
+      - name: start_date
+        description: Inclusive contract start date.
+      - name: end_date
+        description: Inclusive contract end date.
+      - name: contract_duration_days
+        description: Calendar duration of the subscription in days (end_date - start_date).
+      - name: annual_contract_value_usd
+        description: Annualized Recurring Revenue (ARR) of the subscription in USD before invoice discounts.
+        data_tests:
+          - not_null
+      - name: seat_count
+        description: Licensed seat or protected-node capacity on the latest subscription amendment.
+      - name: subscription_status
+        description: Normalized lifecycle state (active, churned, pending).
+        data_tests:
+          - accepted_values:
+              values: ['active', 'churned', 'pending']
+      - name: updated_at
+        description: UTC timestamp of the latest ERP amendment selected for this subscription.
+
+  - name: mart_account_arr
+    description: >
+      Executive account-level Annual Recurring Revenue (ARR), paid billing, and open support ticket mart.
+      Grain: exactly 1 row per customer account_code. Replaces legacy T-SQL procedure legacy/tsql_legacy_mart_arr.sql.
+    columns:
+      - name: account_code
+        description: Normalized customer business key (1 row per account).
+        data_tests:
+          - not_null
+          - unique
+      - name: account_name
+        description: Customer organization name for BI display.
+      - name: sector
+        description: Customer industry vertical.
+      - name: active_subscription_count
+        description: Count of deduplicated active subscriptions owned by the account (0 if no active licenses).
+        data_tests:
+          - not_null
+      - name: total_arr_usd
+        description: Sum of annual_contract_value_usd across active, deduplicated subscriptions in USD.
+        data_tests:
+          - not_null
+      - name: total_net_invoiced_usd
+        description: Sum of net paid invoice amounts (gross amount after discount_pct) in USD.
+        data_tests:
+          - not_null
+      - name: open_ticket_count
+        description: Current count of unresolved (open) customer support tickets for the account.
+        data_tests:
+          - not_null

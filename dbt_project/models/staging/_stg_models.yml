@@ -1,0 +1,73 @@
+version: 2
+
+models:
+  - name: stg_crm__accounts
+    description: One-to-one cleaned staging view of raw CRM accounts with normalized uppercase/trimmed account_code and region_code.
+    columns:
+      - name: account_id
+        description: Surrogate account identifier from CRM.
+        data_tests:
+          - not_null
+          - unique
+      - name: account_code
+        description: Normalized business key (UPPER + TRIM) used to join across ERP, Billing, and Support systems.
+        data_tests:
+          - not_null
+          - unique
+      - name: account_name
+        description: Legal customer organization name.
+        data_tests:
+          - not_null
+
+  - name: stg_erp__subscriptions
+    description: >
+      One-to-one cleaned staging view of raw ERP subscriptions.
+      Retains all raw snapshots (including duplicate subscription amendments) so deduplication is explicit in intermediate.
+    columns:
+      - name: subscription_id
+        description: Normalized subscription business identifier.
+        data_tests:
+          - not_null
+      - name: account_code
+        description: Normalized customer account code.
+        data_tests:
+          - not_null
+      - name: subscription_status
+        description: Normalized lowercase subscription lifecycle status.
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: ['active', 'churned', 'pending']
+
+  - name: stg_billing__invoices
+    description: One-to-one cleaned staging view of billing invoices with explicit net_amount_usd calculation.
+    columns:
+      - name: invoice_id
+        description: Unique normalized invoice identifier.
+        data_tests:
+          - not_null
+          - unique
+      - name: currency_code
+        description: Normalized ISO currency code.
+        data_tests:
+          - accepted_values:
+              values: ['USD']
+      - name: invoice_status
+        description: Normalized lowercase payment state of the invoice.
+        data_tests:
+          - accepted_values:
+              values: ['paid', 'open', 'void']
+
+  - name: stg_support__tickets
+    description: One-to-one cleaned staging view of customer support tickets.
+    columns:
+      - name: ticket_id
+        description: Unique normalized support ticket identifier.
+        data_tests:
+          - not_null
+          - unique
+      - name: ticket_status
+        description: Normalized ticket status.
+        data_tests:
+          - accepted_values:
+              values: ['open', 'closed']
